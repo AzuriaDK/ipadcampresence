@@ -1,6 +1,6 @@
 # Installation guide for Antigravity (AI agent)
 
-You are installing **CamPresence** on a jailbroken iPad mini 4 (iOS 15.8.x, palera1n, Sileo and
+You are installing **CamPresence** on a jailbroken iPad mini 4 (iOS 15.8.x, Dopamine or palera1n, Sileo and
 TrollStore installed). Follow the steps in order. Use the tools listed below. Don't
 build the app yourself unless step 1 fails, because GitHub Actions already builds it.
 
@@ -23,7 +23,7 @@ app permanently with its own entitlements, so no re-signing every 7 days.
 1. **The iPad's IP address** (iPad: Settings › Wi-Fi › (i) next to the network).
 2. **SSH access:**
    - Is **OpenSSH** installed in Sileo? If not, ask the user to install the `OpenSSH` package in Sileo.
-   - **Rootless** palera1n: log in as `mobile`, using the password the user set in palera1n/Sileo. Use `sudo` for root.
+   - **Rootless** (Dopamine / rootless palera1n): log in as `mobile`, using the password the user set in Dopamine/palera1n/Sileo. Use `sudo` for root.
    - **Rootful** palera1n: log in as `root` (default password `alpine` if the user never changed it).
    - Ask the user for the password. Never store it in files in the repo.
 3. **Home Assistant dashboard URL(s)**, e.g. `http://192.168.1.10:8123/lovelace/0`. These are entered in the app in step 5.
@@ -147,6 +147,57 @@ ssh mobile@IPAD_IP 'oslog | grep -i campresence'
 ```
 
 Look for `[CamPresence] screen off` / `screen on` and `[CamPresenceWatchdog]`.
+
+## 8. Optional: Home Assistant sensors, automations & performance boost (ask the user!)
+
+After CamPresence is running, **ask the user** if they also want to set up any of these optional features:
+
+1. **Camera presence & screen sensors in Home Assistant** (built into CamPresence):
+   - Exposes `binary_sensor.<prefix>_motion` (triggers immediately on camera motion, clears after a configurable delay, default 15 s) and `binary_sensor.<prefix>_screen` (`on`/`off`).
+2. **Battery, temperature & CPU telemetry + overheat auto-shutdown** (`extras/ipad-telemetry/`):
+   - Lightweight LaunchDaemon running every 60 s via `ioreg` (never suspended by iOS).
+   - Exposes `sensor.<prefix>_battery`, `sensor.<prefix>_battery_temperature`, `binary_sensor.<prefix>_charging`, `binary_sensor.<prefix>_plugged_in`, `sensor.<prefix>_cpu_load`, and `binary_sensor.<prefix>_overheat`.
+   - Includes a local safety failsafe: if battery temperature stays **≥ 48.0 °C** for 2 consecutive readings (2 min), the iPad alerts Home Assistant (fires `<prefix>_overheat` event) and force-shuts itself down (`/var/jb/sbin/halt`).
+3. **Home Assistant smart-plug charging (30–80%) & overheat automation** (`extras/home-assistant/battery-and-overheat-automation.yaml`):
+   - Automatically turns the charger plug ON below 30% (only if temp < 40 °C), OFF above 80%, and immediately cuts power + sends a notification above 42 °C or on critical overheat.
+   - Ask if they already have a smart plug entity (`switch.*`) or want a temporary dummy helper (`input_boolean`) created until they connect a real plug.
+4. **Kiosk performance boost** (`extras/kiosk-boost/` + `extras/home-assistant/ipad-fast-theme.yaml`):
+   - Reversible LaunchDaemon that unloads 10 non-essential Apple background daemons (`photoanalysisd`, `mediaanalysisd`, `duetexpertd`, `suggestd`, `parsecd`, `routined`, `triald`, `tipsd`, `chronod`, `itunescloudd`) on rootless iOS 15.
+   - Optional `ipad_fast` Home Assistant theme that disables heavy CSS `backdrop-filter: blur` and shadows for faster Mushroom cards & popups on A8 / iOS 15 WebKit.
+
+### If the user says yes to any Home Assistant feature (1, 2, or 3):
+
+Ask the user for:
+1. **Home Assistant base URL** (e.g. `http://192.168.1.10:8123`).
+2. **Preferred entity prefix** (default: `ipad_mini_4`).
+3. **A Home Assistant Long-Lived Access Token** — guide the user to create one:
+   > In Home Assistant: click your **user profile** (bottom-left) › **Security** tab › scroll to **Long-Lived Access Tokens** › **Create Token** › give it a name (e.g. `CamPresence iPad`) and copy the token.
+
+**Never store the token or SSH password in any repository file.** Only write them to `chmod 600` config files on the iPad.
+
+### Installing the chosen extras
+
+**A. Configure CamPresence's built-in HA presence reporting:**
+Either guide the user to enter the URL, token, prefix and motion clear delay under **CamPresence Settings (3-finger hold) › Home Assistant**, OR set `haEnabled` (`true`), `haURL`, `haToken`, `haEntityPrefix`, and `haMotionTimeout` (`15`) in `dk.azuria.campresence.plist` (stop CamPresence first, update plist, `chmod 600`, `sudo killall cfprefsd`, relaunch with `uiopen campresence://wake`). Verify `binary_sensor.<prefix>_motion` and `binary_sensor.<prefix>_screen` via `GET /api/states/...`.
+
+**B. Install iPad battery/temperature telemetry (`extras/ipad-telemetry/`):**
+```bash
+# Ensure curl is installed on the iPad (avoid apt-get update if unsigned repos are present):
+ssh mobile@IPAD_IP 'sudo apt-get install -y curl'
+
+# Upload ha-telemetry.sh and dk.azuria.ha-telemetry.plist from extras/ipad-telemetry/
+# Create /var/jb/etc/ha-telemetry.conf (chmod 600, root:wheel) with HA_URL, HA_TOKEN, ENTITY_PREFIX, FRIENDLY_PREFIX
+# Install to /var/jb/usr/local/bin/ha-telemetry.sh (chmod 755) and /var/jb/Library/LaunchDaemons/dk.azuria.ha-telemetry.plist (chmod 644)
+# Load & test:
+ssh mobile@IPAD_IP 'sudo launchctl load /var/jb/Library/LaunchDaemons/dk.azuria.ha-telemetry.plist && sudo /var/jb/usr/local/bin/ha-telemetry.sh'
+```
+Verify all 6 entities via `GET <HA_URL>/api/states/<entity_id>`.
+
+**C. Create the charging & overheat automation in Home Assistant:**
+Use `extras/home-assistant/battery-and-overheat-automation.yaml` as template. You can create it directly via HA's REST API (`POST <HA_URL>/api/config/automation/config/<id>` with Bearer token). If the user wants a dummy plug first, create an `input_boolean` helper via HA's WebSocket API (`input_boolean/create`) and wire it into the automation.
+
+**D. Install kiosk performance boost (`extras/kiosk-boost/`):**
+Copy `kiosk-boost.sh` to `/var/jb/usr/local/bin/kiosk-boost.sh` (`chmod 755`) and `dk.azuria.kiosk-boost.plist` to `/var/jb/Library/LaunchDaemons/dk.azuria.kiosk-boost.plist` (`chmod 644`), and optionally run it once immediately.
 
 ## Troubleshooting
 
