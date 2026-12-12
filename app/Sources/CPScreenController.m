@@ -34,6 +34,8 @@ typedef void (*BKSSetBacklightFactorFn)(float factor, float duration, BOOL unkno
     UIWindow *_blackout;
     BKSSetBacklightFactorFn _setBacklight;
     NSTimer *_testTimer;
+    float _ambientLight;
+    BOOL _hasAmbientLight;
 }
 
 + (instancetype)shared {
@@ -64,9 +66,47 @@ typedef void (*BKSSetBacklightFactorFn)(float factor, float duration, BOOL unkno
     [self applySettings];
 }
 
+- (BOOL)isNightTime {
+    CPSettings *s = [CPSettings shared];
+    NSInteger start = s.nightStartHour;
+    NSInteger end = s.nightEndHour;
+    if (start == end) return NO;
+    NSInteger hour = [[NSCalendar currentCalendar] component:NSCalendarUnitHour fromDate:[NSDate date]];
+    if (start < end) return hour >= start && hour < end;
+    return hour >= start || hour < end;
+}
+
+- (float)targetAwakeBrightness {
+    CPSettings *s = [CPSettings shared];
+    float target = s.awakeBrightness;
+    if (s.autoDimEnabled && _hasAmbientLight) {
+        // Map front-camera luma (0.12 dark ... 0.55 bright) to [minB ... awakeBrightness].
+        float minB = s.nightModeEnabled ? s.nightBrightness : 0.15f;
+        if (minB > target) minB = target;
+        float t = (_ambientLight - 0.12f) / (0.55f - 0.12f);
+        t = MAX(0.f, MIN(1.f, t));
+        target = minB + t * (target - minB);
+    }
+    if (s.nightModeEnabled && [self isNightTime]) {
+        if (target > s.nightBrightness) target = s.nightBrightness;
+    }
+    return MAX(0.05f, MIN(1.f, target));
+}
+
 - (void)applySettings {
     [UIApplication sharedApplication].idleTimerDisabled = YES;
-    if (!_asleep) [UIScreen mainScreen].brightness = [CPSettings shared].awakeBrightness;
+    if (!_asleep) [UIScreen mainScreen].brightness = [self targetAwakeBrightness];
+}
+
+- (void)updateAmbientLight:(float)light {
+    _ambientLight = MAX(0.f, MIN(1.f, light));
+    _hasAmbientLight = YES;
+    if (_asleep || ![CPSettings shared].autoDimEnabled) return;
+    float desired = [self targetAwakeBrightness];
+    float current = (float)[UIScreen mainScreen].brightness;
+    if (fabsf(desired - current) >= 0.03f) {
+        [UIScreen mainScreen].brightness = current + 0.35f * (desired - current);
+    }
 }
 
 - (void)noteActivity {
@@ -81,6 +121,13 @@ typedef void (*BKSSetBacklightFactorFn)(float factor, float duration, BOOL unkno
     // iOS can reset this when the app is re-activated; keep enforcing it.
     if (![UIApplication sharedApplication].idleTimerDisabled) [UIApplication sharedApplication].idleTimerDisabled = YES;
     if (_asleep || _testTimer) return;
+    if ([CPSettings shared].nightModeEnabled) {
+        float desired = [self targetAwakeBrightness];
+        float current = (float)[UIScreen mainScreen].brightness;
+        if (fabsf(desired - current) >= 0.04f) {
+            [UIScreen mainScreen].brightness = desired;
+        }
+    }
     NSInteger timeout = [CPSettings shared].screenOffTimeout;
     if (timeout <= 0) return;
     if (CFAbsoluteTimeGetCurrent() - _lastActivity >= timeout) [self sleep];
@@ -120,7 +167,7 @@ typedef void (*BKSSetBacklightFactorFn)(float factor, float duration, BOOL unkno
     _asleep = NO;
 
     if (_setBacklight) _setBacklight(1.0f, 0.15f, NO);
-    [UIScreen mainScreen].brightness = [CPSettings shared].awakeBrightness;
+    [UIScreen mainScreen].brightness = [self targetAwakeBrightness];
     _blackout.hidden = YES;
     NSLog(@"[CamPresence] screen on");
     [[NSNotificationCenter defaultCenter] postNotificationName:CPScreenDidWakeNotification object:self];

@@ -29,6 +29,8 @@ extern NSString *const CPScreenDidWakeNotification;
 /// Turn the screen off for `seconds`, then wake again (admin "test" button).
 - (void)testSleepFor:(NSTimeInterval)seconds;
 - (void)applySettings;
+/// Updates smoothed ambient room light (0...1) from the front camera for auto-dimming.
+- (void)updateAmbientLight:(float)light;
 
 @end
 

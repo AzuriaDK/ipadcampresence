@@ -18,6 +18,7 @@
     NSInteger _index;
     CFAbsoluteTime _lastSwitch;
     CFAbsoluteTime _lastReload;
+    NSInteger _lastNightlyReloadDay;
     NSArray<NSString *> *_loadedDashboards;
     BOOL _adminOpen;
     BOOL _didAutoOpenAdmin;
@@ -155,6 +156,16 @@
 
     if (s.reloadInterval > 0 && now - _lastReload >= s.reloadInterval && now - screen.lastTouch > 30) {
         [self reloadCurrent];
+    }
+
+    if (s.nightlyReloadHour >= 0 && now - screen.lastTouch > 30) {
+        NSDateComponents *dc = [[NSCalendar currentCalendar] components:(NSCalendarUnitYear | NSCalendarUnitMonth | NSCalendarUnitDay | NSCalendarUnitHour | NSCalendarUnitMinute) fromDate:[NSDate date]];
+        NSInteger dayKey = dc.year * 10000 + dc.month * 100 + dc.day;
+        if (dc.hour == s.nightlyReloadHour && dc.minute == 0 && _lastNightlyReloadDay != dayKey) {
+            _lastNightlyReloadDay = dayKey;
+            NSLog(@"[CamPresence] nightly reload at %02ld:00", (long)s.nightlyReloadHour);
+            [self reloadCurrent];
+        }
     }
 }
 

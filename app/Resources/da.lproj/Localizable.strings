@@ -74,3 +74,9 @@
 "ha.prefix" = "Entitets-præfiks";
 "ha.motionTimeout" = "Nulstil bevægelse efter";
 "ha.notSet" = "Ikke angivet";
+"display.nightlyReload" = "Natlig genindlæsning";
+"screen.autoDim" = "Auto-dæmp i mørkt rum";
+"screen.nightMode" = "Nat-lysstyrke (tidsplan)";
+"screen.nightStart" = "Nat starter";
+"screen.nightEnd" = "Nat slutter";
+"screen.nightBrightness" = "Lysstyrke om natten";

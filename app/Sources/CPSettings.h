@@ -19,6 +19,7 @@ extern NSString *const CPSettingsDidChangeNotification;
 @property (nonatomic, copy) NSArray<NSString *> *dashboards;
 @property (nonatomic) NSInteger rotateInterval;      // seconds, 0 = off
 @property (nonatomic) NSInteger reloadInterval;      // seconds, 0 = off
+@property (nonatomic) NSInteger nightlyReloadHour;   // 0...23, -1 = off
 @property (nonatomic) BOOL acceptInvalidCertificates;
 
 // Motion & screen
@@ -26,6 +27,11 @@ extern NSString *const CPSettingsDidChangeNotification;
 @property (nonatomic) NSInteger sensitivity;         // 1...100
 @property (nonatomic) NSInteger screenOffTimeout;    // seconds, 0 = never turn off
 @property (nonatomic) float awakeBrightness;         // 0.05...1.0
+@property (nonatomic) BOOL autoDimEnabled;           // adapt brightness to ambient room light
+@property (nonatomic) BOOL nightModeEnabled;         // cap brightness during night hours
+@property (nonatomic) NSInteger nightStartHour;      // 0...23
+@property (nonatomic) NSInteger nightEndHour;        // 0...23
+@property (nonatomic) float nightBrightness;         // 0.05...0.6
 @property (nonatomic) CPScreenOffMethod screenOffMethod;
 @property (nonatomic) BOOL showMotionIndicator;
 @property (nonatomic) BOOL returnToFirstDashboardOnWake;

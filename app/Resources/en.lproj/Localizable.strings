@@ -74,3 +74,9 @@
 "ha.prefix" = "Entity prefix";
 "ha.motionTimeout" = "Clear motion after";
 "ha.notSet" = "Not set";
+"display.nightlyReload" = "Nightly reload";
+"screen.autoDim" = "Auto-dim in dark room";
+"screen.nightMode" = "Night brightness schedule";
+"screen.nightStart" = "Night starts";
+"screen.nightEnd" = "Night ends";
+"screen.nightBrightness" = "Night brightness";

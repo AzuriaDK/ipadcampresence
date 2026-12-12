@@ -10,6 +10,8 @@
     NSTimer *_motionClearTimer;
     BOOL _motionActive;
     BOOL _started;
+    NSInteger _lastAmbientPct;
+    CFAbsoluteTime _lastAmbientPost;
 }
 
 + (instancetype)shared {
@@ -21,6 +23,7 @@
 
 - (instancetype)init {
     if ((self = [super init])) {
+        _lastAmbientPct = -1;
         NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
         cfg.timeoutIntervalForRequest = 5.0;
         cfg.timeoutIntervalForResource = 8.0;
@@ -133,6 +136,28 @@
             @"device_class": @"power",
             @"friendly_name": @"CamPresence Screen",
             @"icon": isOn ? @"mdi:tablet" : @"mdi:tablet-off",
+        }
+    };
+    [self postEntity:entity payload:payload];
+}
+
+- (void)reportAmbientLight:(float)light {
+    if (![self isConfigured]) return;
+    NSInteger pct = MAX(0, MIN(100, (NSInteger)lroundf(light * 100.f)));
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (_lastAmbientPct >= 0 && labs(pct - _lastAmbientPct) < 5 && (now - _lastAmbientPost) < 60.0) {
+        return;
+    }
+    _lastAmbientPct = pct;
+    _lastAmbientPost = now;
+    NSString *entity = [NSString stringWithFormat:@"sensor.%@_ambient_light", [self sanitizedPrefix]];
+    NSDictionary *payload = @{
+        @"state": [NSString stringWithFormat:@"%ld", (long)pct],
+        @"attributes": @{
+            @"unit_of_measurement": @"%",
+            @"state_class": @"measurement",
+            @"friendly_name": @"CamPresence Ambient Light",
+            @"icon": @"mdi:brightness-6",
         }
     };
     [self postEntity:entity payload:payload];

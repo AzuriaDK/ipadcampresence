@@ -1,0 +1,47 @@
+# Home Assistant automation that alerts if the iPad stops reporting battery telemetry
+# for more than 15 minutes (e.g. Wi-Fi drop, reboot out of jailbreak, or crash),
+# and dismisses the notification automatically once it comes back online.
+
+alias: "iPad mini 4 – Offline-alarm"
+description: >
+  Notifies if sensor.ipad_mini_4_battery has not updated for 15 minutes, and clears
+  the notification when telemetry resumes.
+mode: single
+
+trigger:
+  - id: offline
+    platform: template
+    value_template: >-
+      {{ states('sensor.ipad_mini_4_battery') not in ['unknown', 'unavailable']
+         and (as_timestamp(now()) - as_timestamp(states.sensor.ipad_mini_4_battery.last_updated)) > 900 }}
+
+  - id: back_online
+    platform: state
+    entity_id: sensor.ipad_mini_4_battery
+
+condition: []
+
+action:
+  - choose:
+      - alias: "iPad offline > 15 min"
+        conditions:
+          - condition: trigger
+            id: offline
+        sequence:
+          - service: persistent_notification.create
+            data:
+              title: "iPad mini 4 er offline"
+              message: >-
+                Ingen telemetri fra iPad mini 4 i over 15 minutter
+                (sidst set {{ states.sensor.ipad_mini_4_battery.last_updated.strftime('%H:%M') }}).
+                Tjek Wi-Fi, strøm eller om den er genstartet ud af jailbreak.
+              notification_id: ipad_mini_4_offline
+
+      - alias: "Back online – clear notification"
+        conditions:
+          - condition: trigger
+            id: back_online
+        sequence:
+          - service: persistent_notification.dismiss
+            data:
+              notification_id: ipad_mini_4_offline

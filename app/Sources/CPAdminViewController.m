@@ -132,6 +132,7 @@ static NSString *const R_DashAdd = @"dash.add";
 static NSString *const R_Rotate = @"rotate";
 static NSString *const R_FirstOnWake = @"firstOnWake";
 static NSString *const R_Reload = @"reload";
+static NSString *const R_NightlyReload = @"nightlyReload";
 static NSString *const R_Certs = @"certs";
 static NSString *const R_ReloadNow = @"reloadNow";
 static NSString *const R_ClearData = @"clearData";
@@ -141,6 +142,11 @@ static NSString *const R_Preview = @"preview";
 static NSString *const R_Indicator = @"indicator";
 static NSString *const R_Timeout = @"timeout";
 static NSString *const R_Brightness = @"brightness";
+static NSString *const R_AutoDim = @"autoDim";
+static NSString *const R_NightMode = @"nightMode";
+static NSString *const R_NightStart = @"nightStart";
+static NSString *const R_NightEnd = @"nightEnd";
+static NSString *const R_NightBrightness = @"nightBrightness";
 static NSString *const R_OffMethod = @"offMethod";
 static NSString *const R_TestOff = @"testOff";
 static NSString *const R_HAEnabled = @"ha.enabled";
@@ -195,14 +201,18 @@ static NSString *const R_Version = @"version";
     NSMutableArray *motion = [NSMutableArray arrayWithObject:R_Motion];
     if (s.motionEnabled) [motion addObjectsFromArray:@[R_Sensitivity, R_Preview, R_Indicator]];
 
+    NSMutableArray *screenRows = [NSMutableArray arrayWithArray:@[R_Timeout, R_Brightness, R_AutoDim, R_NightMode]];
+    if (s.nightModeEnabled) [screenRows addObjectsFromArray:@[R_NightStart, R_NightEnd, R_NightBrightness]];
+    [screenRows addObjectsFromArray:@[R_OffMethod, R_TestOff]];
+
     NSMutableArray *ha = [NSMutableArray arrayWithObject:R_HAEnabled];
     if (s.haEnabled) [ha addObjectsFromArray:@[R_HAURL, R_HAToken, R_HAPrefix, R_HAMotionTimeout]];
 
     _sections = @[
         dash,
-        @[R_Rotate, R_FirstOnWake, R_Reload, R_Certs, R_ReloadNow, R_ClearData],
+        @[R_Rotate, R_FirstOnWake, R_Reload, R_NightlyReload, R_Certs, R_ReloadNow, R_ClearData],
         motion,
-        @[R_Timeout, R_Brightness, R_OffMethod, R_TestOff],
+        screenRows,
         ha,
         @[R_Watchdog],
         security,
@@ -338,6 +348,10 @@ static NSString *const R_Version = @"version";
     if ([r isEqualToString:R_Rotate]) return [self valueCell:CPL(@"display.rotate") value:[self durationString:s.rotateInterval offKey:@"common.off"]];
     if ([r isEqualToString:R_FirstOnWake]) return [self switchCell:CPL(@"display.firstOnWake") on:s.returnToFirstDashboardOnWake action:@selector(toggleFirstOnWake:)];
     if ([r isEqualToString:R_Reload]) return [self valueCell:CPL(@"display.reload") value:[self durationString:s.reloadInterval offKey:@"common.off"]];
+    if ([r isEqualToString:R_NightlyReload]) {
+        NSString *val = s.nightlyReloadHour < 0 ? CPL(@"common.off") : [NSString stringWithFormat:@"%02ld:00", (long)s.nightlyReloadHour];
+        return [self valueCell:CPL(@"display.nightlyReload") value:val];
+    }
     if ([r isEqualToString:R_Certs]) return [self switchCell:CPL(@"display.certs") on:s.acceptInvalidCertificates action:@selector(toggleCerts:)];
     if ([r isEqualToString:R_ReloadNow]) return [self buttonCell:CPL(@"display.reloadNow") destructive:NO];
     if ([r isEqualToString:R_ClearData]) return [self buttonCell:CPL(@"display.clearData") destructive:YES];
@@ -379,6 +393,24 @@ static NSString *const R_Version = @"version";
             wc.valueLabel.text = [NSString stringWithFormat:@"%d %%", (int)lroundf(v * 100)];
             [CPSettings shared].awakeBrightness = v;
             [UIScreen mainScreen].brightness = v;
+            if (finished) [[CPSettings shared] notifyChanged];
+        };
+        return c;
+    }
+    if ([r isEqualToString:R_AutoDim]) return [self switchCell:CPL(@"screen.autoDim") on:s.autoDimEnabled action:@selector(toggleAutoDim:)];
+    if ([r isEqualToString:R_NightMode]) return [self switchCell:CPL(@"screen.nightMode") on:s.nightModeEnabled action:@selector(toggleNightMode:)];
+    if ([r isEqualToString:R_NightStart]) return [self valueCell:CPL(@"screen.nightStart") value:[NSString stringWithFormat:@"%02ld:00", (long)s.nightStartHour]];
+    if ([r isEqualToString:R_NightEnd]) return [self valueCell:CPL(@"screen.nightEnd") value:[NSString stringWithFormat:@"%02ld:00", (long)s.nightEndHour]];
+    if ([r isEqualToString:R_NightBrightness]) {
+        CPSliderCell *c = [[CPSliderCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+        c.titleLabel.text = CPL(@"screen.nightBrightness");
+        c.slider.minimumValue = 0.05; c.slider.maximumValue = 0.60;
+        c.slider.value = s.nightBrightness;
+        c.valueLabel.text = [NSString stringWithFormat:@"%d %%", (int)lroundf(s.nightBrightness * 100)];
+        __weak CPSliderCell *wc = c;
+        c.onChange = ^(float v, BOOL finished) {
+            wc.valueLabel.text = [NSString stringWithFormat:@"%d %%", (int)lroundf(v * 100)];
+            [CPSettings shared].nightBrightness = v;
             if (finished) [[CPSettings shared] notifyChanged];
         };
         return c;
@@ -441,6 +473,15 @@ static NSString *const R_Version = @"version";
     } else if ([r isEqualToString:R_Reload]) {
         [self chooseDuration:@[@0, @900, @1800, @3600, @10800, @21600, @43200, @86400] offKey:@"common.off" title:CPL(@"display.reload") cell:cell
                      handler:^(NSInteger v) { s.reloadInterval = v; }];
+    } else if ([r isEqualToString:R_NightlyReload]) {
+        [self chooseHour:@[@(-1), @0, @1, @2, @3, @4, @5] includeOff:YES title:CPL(@"display.nightlyReload") cell:cell
+                 handler:^(NSInteger h) { s.nightlyReloadHour = h; }];
+    } else if ([r isEqualToString:R_NightStart]) {
+        [self chooseHour:@[@19, @20, @21, @22, @23, @0] includeOff:NO title:CPL(@"screen.nightStart") cell:cell
+                 handler:^(NSInteger h) { s.nightStartHour = h; }];
+    } else if ([r isEqualToString:R_NightEnd]) {
+        [self chooseHour:@[@5, @6, @7, @8, @9, @10] includeOff:NO title:CPL(@"screen.nightEnd") cell:cell
+                 handler:^(NSInteger h) { s.nightEndHour = h; }];
     } else if ([r isEqualToString:R_Timeout]) {
         [self chooseDuration:@[@0, @15, @30, @60, @120, @300, @600, @900, @1800, @3600] offKey:@"common.never" title:CPL(@"screen.timeout") cell:cell
                      handler:^(NSInteger v) { s.screenOffTimeout = v; }];
@@ -584,6 +625,33 @@ static NSString *const R_Version = @"version";
     [CPSettings shared].haEnabled = sw.on;
     [self save];
     [self rebuild];
+}
+
+- (void)toggleAutoDim:(UISwitch *)sw {
+    [CPSettings shared].autoDimEnabled = sw.on;
+    [self save];
+}
+
+- (void)toggleNightMode:(UISwitch *)sw {
+    [CPSettings shared].nightModeEnabled = sw.on;
+    [self save];
+    [self rebuild];
+}
+
+- (void)chooseHour:(NSArray<NSNumber *> *)hours includeOff:(BOOL)includeOff title:(NSString *)title
+              cell:(UITableViewCell *)cell handler:(void (^)(NSInteger))handler {
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    for (NSNumber *h in hours) {
+        NSInteger hv = h.integerValue;
+        NSString *label = (includeOff && hv < 0) ? CPL(@"common.off") : [NSString stringWithFormat:@"%02ld:00", (long)hv];
+        [sheet addAction:[UIAlertAction actionWithTitle:label style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+            handler(hv);
+            [self save];
+            [self rebuild];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:CPL(@"common.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [self presentSheet:sheet fromCell:cell];
 }
 
 - (void)editTextFieldWithTitle:(NSString *)title placeholder:(NSString *)placeholder current:(NSString *)current

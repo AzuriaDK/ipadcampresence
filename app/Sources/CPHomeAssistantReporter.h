@@ -10,6 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)start;
 - (void)reportMotionDetected;
 - (void)reportScreenState:(BOOL)isOn;
+- (void)reportAmbientLight:(float)light;
 
 @end
 

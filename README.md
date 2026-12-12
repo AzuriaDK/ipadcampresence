@@ -18,11 +18,12 @@ straight back on – no lock screen, no swipe.
   - *Backlight off*: turns off the backlight completely via BackBoardServices (needs TrollStore entitlements)
   - *Black + dim*: a black overlay at minimum brightness (works everywhere)
 - **Wake on touch.** The first touch on a dark screen is swallowed, so you don't accidentally press a button on the dashboard.
-- **Auto-reload** at a set interval, auto-retry when Home Assistant can't be reached, and recovery if the web process crashes.
+- **Auto-reload & nightly reload** at a set interval or fixed night hour (e.g. 02:00 to keep WebKit RAM clean), auto-retry when Home Assistant can't be reached, and recovery if the web process crashes.
+- **Night brightness schedule & auto-dim:** optional night hours (e.g. 22:00–07:00) with capped brightness so the screen doesn't blind you at night, plus optional room-light auto-dimming using the front camera's luma.
 - **Hidden admin panel**: hold **three fingers on the screen for 2 seconds**. It opens automatically on first launch.
 - **Optional admin password**, stored as a salted SHA-256 hash.
 - **Languages:** English, Dansk, Deutsch (automatic or chosen manually).
-- **Home Assistant presence & screen reporting:** optionally pushes camera motion (`binary_sensor.<prefix>_motion`, with configurable clear delay) and screen state (`binary_sensor.<prefix>_screen`) directly to Home Assistant's REST API in real time.
+- **Home Assistant presence, screen & ambient light reporting:** optionally pushes camera motion (`binary_sensor.<prefix>_motion`, with configurable clear delay), screen state (`binary_sensor.<prefix>_screen`), and ambient room light (`sensor.<prefix>_ambient_light`) directly to Home Assistant's REST API in real time.
 - **Optional watchdog daemon** (.deb) that relaunches the app after a crash, after iOS kills it, or after a reboot or re-jailbreak.
   It can be switched off in the app.
 - URL scheme: `campresence://wake` and `campresence://sleep` (for example over SSH: `uiopen campresence://wake`).
@@ -73,11 +74,9 @@ sudo cp dk.azuria.ha-telemetry.plist /var/jb/Library/LaunchDaemons/
 sudo launchctl load /var/jb/Library/LaunchDaemons/dk.azuria.ha-telemetry.plist
 ```
 
-### 2. Smart-Plug Charging (30–80%) & Overheat Automation (`extras/home-assistant/battery-and-overheat-automation.yaml`)
-Ready-to-import Home Assistant automation that:
-- Keeps battery between **30% and 80%** via a smart plug (and refuses to charge if temperature ≥ 40 °C)
-- Cuts the smart plug and notifies immediately above **42 °C**
-- Cuts the smart plug and sends a critical alert on `ipad_mini_4_overheat` / `binary_sensor.ipad_mini_4_overheat`
+### 2. Smart-Plug Charging (30–80%), Overheat & Offline Automations (`extras/home-assistant/`)
+- **`battery-and-overheat-automation.yaml`**: Keeps battery between **30% and 80%** via a smart plug (refuses to charge if ≥ 40 °C), cuts power and notifies above **42 °C**, and alerts on critical overheat (`≥ 48 °C`).
+- **`offline-alarm-automation.yaml`**: Sends a notification if `sensor.<prefix>_battery` stops updating for > 15 minutes (Wi-Fi drop / reboot), and automatically dismisses it when the iPad returns online.
 
 ### 3. Performance Boost for Older iPads (`extras/kiosk-boost/` & `extras/home-assistant/ipad-fast-theme.yaml`)
 - **`extras/kiosk-boost/`**: Reversible LaunchDaemon that unloads 10 non-essential Apple background daemons (`photoanalysisd`, `mediaanalysisd`, `duetexpertd`, `suggestd`, `parsecd`, `routined`, `triald`, `tipsd`, `chronod`, `itunescloudd`) 30 seconds after jailbreak boot. Delete the plist and reboot to revert.

@@ -74,3 +74,9 @@
 "ha.prefix" = "Entitätspräfix";
 "ha.motionTimeout" = "Bewegung zurücksetzen nach";
 "ha.notSet" = "Nicht festgelegt";
+"display.nightlyReload" = "Nächtliches Neuladen";
+"screen.autoDim" = "Im dunklen Raum automatisch dimmen";
+"screen.nightMode" = "Nachthelligkeit (Zeitplan)";
+"screen.nightStart" = "Nacht beginnt";
+"screen.nightEnd" = "Nacht endet";
+"screen.nightBrightness" = "Nachthelligkeit";

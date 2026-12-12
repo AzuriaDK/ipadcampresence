@@ -7,11 +7,17 @@ NSString *const CPSettingsDidChangeNotification = @"CPSettingsDidChangeNotificat
 static NSString *const kDashboards = @"dashboards";
 static NSString *const kRotate = @"rotateInterval";
 static NSString *const kReload = @"reloadInterval";
+static NSString *const kNightlyReloadHour = @"nightlyReloadHour";
 static NSString *const kInvalidCerts = @"acceptInvalidCertificates";
 static NSString *const kMotion = @"motionEnabled";
 static NSString *const kSensitivity = @"sensitivity";
 static NSString *const kTimeout = @"screenOffTimeout";
 static NSString *const kBrightness = @"awakeBrightness";
+static NSString *const kAutoDim = @"autoDimEnabled";
+static NSString *const kNightMode = @"nightModeEnabled";
+static NSString *const kNightStart = @"nightStartHour";
+static NSString *const kNightEnd = @"nightEndHour";
+static NSString *const kNightBrightness = @"nightBrightness";
 static NSString *const kOffMethod = @"screenOffMethod";
 static NSString *const kIndicator = @"showMotionIndicator";
 static NSString *const kFirstOnWake = @"returnToFirstDashboardOnWake";
@@ -43,11 +49,17 @@ static NSString *const kLanguage = @"language";
             kDashboards: @[],
             kRotate: @0,
             kReload: @0,
+            kNightlyReloadHour: @(-1),
             kInvalidCerts: @NO,
             kMotion: @YES,
             kSensitivity: @60,
             kTimeout: @120,
             kBrightness: @0.8f,
+            kAutoDim: @NO,
+            kNightMode: @NO,
+            kNightStart: @22,
+            kNightEnd: @7,
+            kNightBrightness: @0.15f,
             kOffMethod: @(CPScreenOffMethodBacklight),
             kIndicator: @NO,
             kFirstOnWake: @NO,
@@ -79,6 +91,9 @@ static NSString *const kLanguage = @"language";
 - (NSInteger)reloadInterval { return [_d integerForKey:kReload]; }
 - (void)setReloadInterval:(NSInteger)v { [_d setInteger:v forKey:kReload]; }
 
+- (NSInteger)nightlyReloadHour { return [_d integerForKey:kNightlyReloadHour]; }
+- (void)setNightlyReloadHour:(NSInteger)v { [_d setInteger:v forKey:kNightlyReloadHour]; }
+
 - (BOOL)acceptInvalidCertificates { return [_d boolForKey:kInvalidCerts]; }
 - (void)setAcceptInvalidCertificates:(BOOL)v { [_d setBool:v forKey:kInvalidCerts]; }
 
@@ -93,6 +108,21 @@ static NSString *const kLanguage = @"language";
 
 - (float)awakeBrightness { return MAX(0.05f, MIN(1.f, [_d floatForKey:kBrightness])); }
 - (void)setAwakeBrightness:(float)v { [_d setFloat:v forKey:kBrightness]; }
+
+- (BOOL)autoDimEnabled { return [_d boolForKey:kAutoDim]; }
+- (void)setAutoDimEnabled:(BOOL)v { [_d setBool:v forKey:kAutoDim]; }
+
+- (BOOL)nightModeEnabled { return [_d boolForKey:kNightMode]; }
+- (void)setNightModeEnabled:(BOOL)v { [_d setBool:v forKey:kNightMode]; }
+
+- (NSInteger)nightStartHour { return MAX(0, MIN(23, [_d integerForKey:kNightStart])); }
+- (void)setNightStartHour:(NSInteger)v { [_d setInteger:MAX(0, MIN(23, v)) forKey:kNightStart]; }
+
+- (NSInteger)nightEndHour { return MAX(0, MIN(23, [_d integerForKey:kNightEnd])); }
+- (void)setNightEndHour:(NSInteger)v { [_d setInteger:MAX(0, MIN(23, v)) forKey:kNightEnd]; }
+
+- (float)nightBrightness { return MAX(0.05f, MIN(0.6f, [_d floatForKey:kNightBrightness])); }
+- (void)setNightBrightness:(float)v { [_d setFloat:MAX(0.05f, MIN(0.6f, v)) forKey:kNightBrightness]; }
 
 - (CPScreenOffMethod)screenOffMethod { return (CPScreenOffMethod)[_d integerForKey:kOffMethod]; }
 - (void)setScreenOffMethod:(CPScreenOffMethod)v { [_d setInteger:v forKey:kOffMethod]; }

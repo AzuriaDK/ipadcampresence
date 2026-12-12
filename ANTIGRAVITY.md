@@ -152,8 +152,9 @@ Look for `[CamPresence] screen off` / `screen on` and `[CamPresenceWatchdog]`.
 
 After CamPresence is running, **ask the user** if they also want to set up any of these optional features:
 
-1. **Camera presence & screen sensors in Home Assistant** (built into CamPresence):
-   - Exposes `binary_sensor.<prefix>_motion` (triggers immediately on camera motion, clears after a configurable delay, default 15 s) and `binary_sensor.<prefix>_screen` (`on`/`off`).
+1. **Camera presence, screen & ambient light sensors in Home Assistant** (built into CamPresence):
+   - Exposes `binary_sensor.<prefix>_motion` (triggers immediately on camera motion, clears after a configurable delay, default 15 s), `binary_sensor.<prefix>_screen` (`on`/`off`), and `sensor.<prefix>_ambient_light` (`%` from front camera luma).
+   - Also mention CamPresence's built-in **Nightly reload** (e.g. 02:00), **Night brightness schedule** (e.g. 22:00–07:00 at 15%), and **Auto-dim in dark room**.
 2. **Battery, temperature & CPU telemetry + overheat auto-shutdown** (`extras/ipad-telemetry/`):
    - Lightweight LaunchDaemon running every 60 s via `ioreg` (never suspended by iOS).
    - Exposes `sensor.<prefix>_battery`, `sensor.<prefix>_battery_temperature`, `binary_sensor.<prefix>_charging`, `binary_sensor.<prefix>_plugged_in`, `sensor.<prefix>_cpu_load`, and `binary_sensor.<prefix>_overheat`.

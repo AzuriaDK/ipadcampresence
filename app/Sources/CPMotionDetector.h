@@ -12,6 +12,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Called on the main thread a few times per second. `level` is the fraction of
 /// the image that changed (0...1), `threshold` the fraction needed to trigger.
 - (void)motionDetector:(CPMotionDetector *)detector level:(float)level threshold:(float)threshold;
+/// Called on the main thread every ~2 seconds with smoothed ambient luma (0...1).
+- (void)motionDetector:(CPMotionDetector *)detector ambientLight:(float)light;
 @end
 
 /// Low-power front-camera motion detector: ~5 fps, tiny resolution, luma-only

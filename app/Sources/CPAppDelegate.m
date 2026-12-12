@@ -107,4 +107,9 @@ NSString *const CPMotionDetectedNotification = @"CPMotionDetectedNotification";
                                                       userInfo:@{@"level": @(level), @"threshold": @(threshold)}];
 }
 
+- (void)motionDetector:(CPMotionDetector *)detector ambientLight:(float)light {
+    [[CPScreenController shared] updateAmbientLight:light];
+    [[CPHomeAssistantReporter shared] reportAmbientLight:light];
+}
+
 @end

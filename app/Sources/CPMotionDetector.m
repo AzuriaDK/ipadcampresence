@@ -21,6 +21,9 @@
     int _consecutiveHits;
     CFAbsoluteTime _suppressUntil;
     CFAbsoluteTime _lastLevelReport;
+    CFAbsoluteTime _lastAmbientReport;
+    float _ambientLight;
+    BOOL _hasAmbient;
     CFAbsoluteTime _lastTrigger;
     volatile NSInteger _sensitivity;
 }
@@ -186,6 +189,15 @@
     for (int i = 0; i < GRID_N; i++) { meanCur += grid[i]; meanBg += _background[i]; }
     float offset = (meanCur - meanBg) / GRID_N;
 
+    // Smoothed ambient light estimate (0...1 from average frame luma).
+    float luma = MAX(0.f, MIN(1.f, (meanCur / GRID_N) / 255.f));
+    if (!_hasAmbient) {
+        _ambientLight = luma;
+        _hasAmbient = YES;
+    } else {
+        _ambientLight += 0.08f * (luma - _ambientLight);
+    }
+
     // Map sensitivity (1..100) to thresholds.
     float s = _sensitivity / 100.f;
     float pixelThreshold = 40.f - 30.f * s;            // 40 (dull) ... 10 (very sensitive)
@@ -207,6 +219,13 @@
     _consecutiveHits = hit ? _consecutiveHits + 1 : 0;
 
     id<CPMotionDetectorDelegate> delegate = self.delegate;
+    if (now - _lastAmbientReport > 2.0 && [delegate respondsToSelector:@selector(motionDetector:ambientLight:)]) {
+        _lastAmbientReport = now;
+        float light = _ambientLight;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [delegate motionDetector:self ambientLight:light];
+        });
+    }
     if (now - _lastLevelReport > 0.2 && [delegate respondsToSelector:@selector(motionDetector:level:threshold:)]) {
         _lastLevelReport = now;
         dispatch_async(dispatch_get_main_queue(), ^{
