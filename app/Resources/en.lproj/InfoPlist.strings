@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "The camera is used to detect motion in front of the screen so the display can turn on automatically. Images never leave the device.";
+"NSLocalNetworkUsageDescription" = "Needed to show your Home Assistant dashboard from your local network.";

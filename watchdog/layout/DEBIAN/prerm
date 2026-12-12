@@ -1,0 +1,5 @@
+#!/bin/sh
+P=/Library/LaunchDaemons/dk.azuria.campresence.watchdog.plist
+[ -f "/var/jb$P" ] && P="/var/jb$P"
+launchctl unload "$P" >/dev/null 2>&1 || true
+exit 0

@@ -1,0 +1,137 @@
+#import "CPSettings.h"
+#import <CommonCrypto/CommonDigest.h>
+#import <Security/Security.h>
+
+NSString *const CPSettingsDidChangeNotification = @"CPSettingsDidChangeNotification";
+
+static NSString *const kDashboards = @"dashboards";
+static NSString *const kRotate = @"rotateInterval";
+static NSString *const kReload = @"reloadInterval";
+static NSString *const kInvalidCerts = @"acceptInvalidCertificates";
+static NSString *const kMotion = @"motionEnabled";
+static NSString *const kSensitivity = @"sensitivity";
+static NSString *const kTimeout = @"screenOffTimeout";
+static NSString *const kBrightness = @"awakeBrightness";
+static NSString *const kOffMethod = @"screenOffMethod";
+static NSString *const kIndicator = @"showMotionIndicator";
+static NSString *const kFirstOnWake = @"returnToFirstDashboardOnWake";
+static NSString *const kWatchdog = @"watchdogEnabled";
+static NSString *const kPwHash = @"passwordHash";
+static NSString *const kPwSalt = @"passwordSalt";
+static NSString *const kLanguage = @"language";
+
+@implementation CPSettings {
+    NSUserDefaults *_d;
+}
+
++ (instancetype)shared {
+    static CPSettings *s;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ s = [CPSettings new]; });
+    return s;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        _d = [NSUserDefaults standardUserDefaults];
+        [_d registerDefaults:@{
+            kDashboards: @[],
+            kRotate: @0,
+            kReload: @0,
+            kInvalidCerts: @NO,
+            kMotion: @YES,
+            kSensitivity: @60,
+            kTimeout: @120,
+            kBrightness: @0.8f,
+            kOffMethod: @(CPScreenOffMethodBacklight),
+            kIndicator: @NO,
+            kFirstOnWake: @NO,
+            kWatchdog: @YES,
+            kLanguage: @"auto",
+        }];
+    }
+    return self;
+}
+
+- (void)notifyChanged {
+    [_d synchronize];
+    [[NSNotificationCenter defaultCenter] postNotificationName:CPSettingsDidChangeNotification object:self];
+}
+
+#pragma mark - Accessors
+
+- (NSArray<NSString *> *)dashboards { return [_d stringArrayForKey:kDashboards] ?: @[]; }
+- (void)setDashboards:(NSArray<NSString *> *)v { [_d setObject:v forKey:kDashboards]; }
+
+- (NSInteger)rotateInterval { return [_d integerForKey:kRotate]; }
+- (void)setRotateInterval:(NSInteger)v { [_d setInteger:v forKey:kRotate]; }
+
+- (NSInteger)reloadInterval { return [_d integerForKey:kReload]; }
+- (void)setReloadInterval:(NSInteger)v { [_d setInteger:v forKey:kReload]; }
+
+- (BOOL)acceptInvalidCertificates { return [_d boolForKey:kInvalidCerts]; }
+- (void)setAcceptInvalidCertificates:(BOOL)v { [_d setBool:v forKey:kInvalidCerts]; }
+
+- (BOOL)motionEnabled { return [_d boolForKey:kMotion]; }
+- (void)setMotionEnabled:(BOOL)v { [_d setBool:v forKey:kMotion]; }
+
+- (NSInteger)sensitivity { return MAX(1, MIN(100, [_d integerForKey:kSensitivity])); }
+- (void)setSensitivity:(NSInteger)v { [_d setInteger:MAX(1, MIN(100, v)) forKey:kSensitivity]; }
+
+- (NSInteger)screenOffTimeout { return [_d integerForKey:kTimeout]; }
+- (void)setScreenOffTimeout:(NSInteger)v { [_d setInteger:v forKey:kTimeout]; }
+
+- (float)awakeBrightness { return MAX(0.05f, MIN(1.f, [_d floatForKey:kBrightness])); }
+- (void)setAwakeBrightness:(float)v { [_d setFloat:v forKey:kBrightness]; }
+
+- (CPScreenOffMethod)screenOffMethod { return (CPScreenOffMethod)[_d integerForKey:kOffMethod]; }
+- (void)setScreenOffMethod:(CPScreenOffMethod)v { [_d setInteger:v forKey:kOffMethod]; }
+
+- (BOOL)showMotionIndicator { return [_d boolForKey:kIndicator]; }
+- (void)setShowMotionIndicator:(BOOL)v { [_d setBool:v forKey:kIndicator]; }
+
+- (BOOL)returnToFirstDashboardOnWake { return [_d boolForKey:kFirstOnWake]; }
+- (void)setReturnToFirstDashboardOnWake:(BOOL)v { [_d setBool:v forKey:kFirstOnWake]; }
+
+- (BOOL)watchdogEnabled { return [_d boolForKey:kWatchdog]; }
+- (void)setWatchdogEnabled:(BOOL)v { [_d setBool:v forKey:kWatchdog]; }
+
+- (NSString *)language { return [_d stringForKey:kLanguage] ?: @"auto"; }
+- (void)setLanguage:(NSString *)v { [_d setObject:v forKey:kLanguage]; }
+
+#pragma mark - Password
+
+- (BOOL)passwordEnabled { return [_d stringForKey:kPwHash].length > 0; }
+
+static NSString *CPHash(NSString *password, NSString *salt) {
+    NSData *data = [[salt stringByAppendingString:password] dataUsingEncoding:NSUTF8StringEncoding];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes, (CC_LONG)data.length, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [hex appendFormat:@"%02x", digest[i]];
+    return hex;
+}
+
+- (void)setPassword:(NSString *)password {
+    if (password.length == 0) {
+        [_d removeObjectForKey:kPwHash];
+        [_d removeObjectForKey:kPwSalt];
+        return;
+    }
+    uint8_t bytes[16];
+    if (SecRandomCopyBytes(kSecRandomDefault, sizeof(bytes), bytes) != errSecSuccess) {
+        arc4random_buf(bytes, sizeof(bytes));
+    }
+    NSMutableString *salt = [NSMutableString string];
+    for (int i = 0; i < 16; i++) [salt appendFormat:@"%02x", bytes[i]];
+    [_d setObject:salt forKey:kPwSalt];
+    [_d setObject:CPHash(password, salt) forKey:kPwHash];
+}
+
+- (BOOL)verifyPassword:(NSString *)password {
+    if (!self.passwordEnabled) return YES;
+    NSString *salt = [_d stringForKey:kPwSalt] ?: @"";
+    return [CPHash(password ?: @"", salt) isEqualToString:[_d stringForKey:kPwHash]];
+}
+
+@end

@@ -1,0 +1,48 @@
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, CPScreenOffMethod) {
+    CPScreenOffMethodDim = 0,       // black overlay + minimum brightness (always works)
+    CPScreenOffMethodBacklight = 1, // turn backlight fully off via BackBoardServices (jailbreak/TrollStore)
+};
+
+extern NSString *const CPSettingsDidChangeNotification;
+
+/// All persisted configuration. Backed by NSUserDefaults (bundle domain), so the
+/// optional watchdog daemon can read `watchdogEnabled` from the app's plist.
+@interface CPSettings : NSObject
+
++ (instancetype)shared;
+
+// Dashboards
+@property (nonatomic, copy) NSArray<NSString *> *dashboards;
+@property (nonatomic) NSInteger rotateInterval;      // seconds, 0 = off
+@property (nonatomic) NSInteger reloadInterval;      // seconds, 0 = off
+@property (nonatomic) BOOL acceptInvalidCertificates;
+
+// Motion & screen
+@property (nonatomic) BOOL motionEnabled;
+@property (nonatomic) NSInteger sensitivity;         // 1...100
+@property (nonatomic) NSInteger screenOffTimeout;    // seconds, 0 = never turn off
+@property (nonatomic) float awakeBrightness;         // 0.05...1.0
+@property (nonatomic) CPScreenOffMethod screenOffMethod;
+@property (nonatomic) BOOL showMotionIndicator;
+@property (nonatomic) BOOL returnToFirstDashboardOnWake;
+
+// Watchdog (only has an effect when the watchdog .deb is installed)
+@property (nonatomic) BOOL watchdogEnabled;
+
+// Security
+@property (nonatomic, readonly) BOOL passwordEnabled;
+- (void)setPassword:(nullable NSString *)password; // nil disables protection
+- (BOOL)verifyPassword:(NSString *)password;
+
+// Language: "auto", "en", "da", "de"
+@property (nonatomic, copy) NSString *language;
+
+- (void)notifyChanged;
+
+@end
+
+NS_ASSUME_NONNULL_END

@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Die Kamera erkennt Bewegungen vor dem Bildschirm, damit er sich automatisch einschaltet. Bilder verlassen nie das Gerät.";
+"NSLocalNetworkUsageDescription" = "Wird benötigt, um dein Home-Assistant-Dashboard aus dem lokalen Netzwerk anzuzeigen.";

@@ -1,0 +1,9 @@
+Package: dk.azuria.campresence.watchdog
+Name: CamPresence Watchdog
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Keeps the CamPresence kiosk app running. Relaunches it after a crash, after iOS killed it, or after a reboot/re-jailbreak. Can be switched off in the CamPresence settings.
+Maintainer: AzuriaDK
+Author: AzuriaDK
+Section: Utilities
+Depends: firmware (>= 14.0)

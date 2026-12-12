@@ -1,0 +1,2 @@
+"NSCameraUsageDescription" = "Kameraet bruges til at registrere bevægelse foran skærmen, så den kan tænde automatisk. Billederne forlader aldrig enheden.";
+"NSLocalNetworkUsageDescription" = "Bruges til at vise dit Home Assistant-dashboard fra dit lokale netværk.";
