@@ -22,6 +22,7 @@ straight back on – no lock screen, no swipe.
 - **Hidden admin panel**: hold **three fingers on the screen for 2 seconds**. It opens automatically on first launch.
 - **Optional admin password**, stored as a salted SHA-256 hash.
 - **Languages:** English, Dansk, Deutsch (automatic or chosen manually).
+- **Home Assistant presence & screen reporting:** optionally pushes camera motion (`binary_sensor.<prefix>_motion`, with configurable clear delay) and screen state (`binary_sensor.<prefix>_screen`) directly to Home Assistant's REST API in real time.
 - **Optional watchdog daemon** (.deb) that relaunches the app after a crash, after iOS kills it, or after a reboot or re-jailbreak.
   It can be switched off in the app.
 - URL scheme: `campresence://wake` and `campresence://sleep` (for example over SSH: `uiopen campresence://wake`).
@@ -44,6 +45,44 @@ Short version:
 2. Optional: install the watchdog `.deb` (`iphoneos-arm64` for rootless, `iphoneos-arm` for rootful).
 3. Open CamPresence, allow camera access, add your dashboard URL and log in to Home Assistant (tick *Keep me logged in*).
 
+## Optional extras (`extras/`)
+
+Beyond the app itself, the `extras/` directory contains ready-to-use scripts and Home Assistant configs for a dedicated 24/7 wall-mounted iPad (tested on iPad mini 4, iPadOS 15.8.x, rootless Dopamine / palera1n):
+
+### 1. Battery, Temperature & CPU Telemetry + Overheat Auto-Shutdown (`extras/ipad-telemetry/`)
+A lightweight LaunchDaemon that runs every 60 seconds via `ioreg` (no companion app needed, never suspended by iOS) and pushes:
+
+- `sensor.<prefix>_battery` (`%`, with `is_charging`, `external_connected`, `temperature_c`, `cycle_count`, `voltage_mv`, `raw_capacity_mah`, `max_capacity_mah`)
+- `sensor.<prefix>_battery_temperature` (`°C`)
+- `binary_sensor.<prefix>_charging` & `binary_sensor.<prefix>_plugged_in`
+- `sensor.<prefix>_cpu_load` (1/5/15 min load averages + `campresence_running`)
+- `binary_sensor.<prefix>_overheat`
+
+**Local overheat failsafe:** if battery temperature reaches **≥ 48.0 °C**, the first reading immediately alerts Home Assistant (`binary_sensor.<prefix>_overheat = on` + event `<prefix>_overheat`) so HA can cut power to the smart plug. If it stays **≥ 48.0 °C** on the next reading (1 minute later), the iPad alerts HA again and **force-shuts itself down** (`/var/jb/sbin/halt`).
+
+Install on a rootless jailbreak (requires `curl` from Sileo / `sudo apt-get install -y curl`):
+
+```bash
+# Copy files from extras/ipad-telemetry/ to the iPad, then over SSH:
+sudo mkdir -p /var/jb/etc /var/jb/usr/local/bin /var/jb/Library/LaunchDaemons
+sudo cp ha-telemetry.conf.example /var/jb/etc/ha-telemetry.conf   # edit HA_URL & HA_TOKEN
+sudo chmod 600 /var/jb/etc/ha-telemetry.conf
+sudo cp ha-telemetry.sh /var/jb/usr/local/bin/ha-telemetry.sh
+sudo chmod 755 /var/jb/usr/local/bin/ha-telemetry.sh
+sudo cp dk.azuria.ha-telemetry.plist /var/jb/Library/LaunchDaemons/
+sudo launchctl load /var/jb/Library/LaunchDaemons/dk.azuria.ha-telemetry.plist
+```
+
+### 2. Smart-Plug Charging (30–80%) & Overheat Automation (`extras/home-assistant/battery-and-overheat-automation.yaml`)
+Ready-to-import Home Assistant automation that:
+- Keeps battery between **30% and 80%** via a smart plug (and refuses to charge if temperature ≥ 40 °C)
+- Cuts the smart plug and notifies immediately above **42 °C**
+- Cuts the smart plug and sends a critical alert on `ipad_mini_4_overheat` / `binary_sensor.ipad_mini_4_overheat`
+
+### 3. Performance Boost for Older iPads (`extras/kiosk-boost/` & `extras/home-assistant/ipad-fast-theme.yaml`)
+- **`extras/kiosk-boost/`**: Reversible LaunchDaemon that unloads 10 non-essential Apple background daemons (`photoanalysisd`, `mediaanalysisd`, `duetexpertd`, `suggestd`, `parsecd`, `routined`, `triald`, `tipsd`, `chronod`, `itunescloudd`) 30 seconds after jailbreak boot. Delete the plist and reboot to revert.
+- **`extras/home-assistant/ipad-fast-theme.yaml`**: Lightweight Home Assistant theme (`ipad_fast`) that disables CSS `backdrop-filter: blur(...)` and card shadows, dramatically improving responsiveness for Mushroom cards and popups on A8 / iOS 15 WebKit.
+
 ## Building
 
 Every push to `main` is built by GitHub Actions and published as the `latest` release.
@@ -61,10 +100,12 @@ bash scripts/build.sh               # -> dist/
 ```
 app/                  The CamPresence app (Objective-C, Theos)
   Sources/            CPAppDelegate, CPKioskViewController (web view), CPAdminViewController,
-                      CPMotionDetector (camera), CPScreenController (screen off/on), CPSettings
+                      CPMotionDetector (camera), CPScreenController (screen off/on),
+                      CPHomeAssistantReporter (HA REST presence/screen), CPSettings
   Resources/          Info.plist, icons, en/da/de localizations
   entitlements.plist  Entitlements applied by TrollStore (backlight control)
 watchdog/             LaunchDaemon that keeps the app running (rootful + rootless .deb)
+extras/               Optional iPad telemetry/overheat daemon, kiosk boost daemon, and HA YAML
 scripts/              Toolchain setup + build script
 .github/workflows/    CI build and releases
 ```

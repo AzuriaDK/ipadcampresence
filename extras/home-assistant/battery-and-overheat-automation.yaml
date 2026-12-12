@@ -1,0 +1,96 @@
+# Home Assistant automation for smart-plug charging (30-80%) and overheat protection.
+# Replace `switch.ipad_charger_plug` with your actual smart plug entity.
+
+alias: "iPad mini 4 – Charging & Overheat Protection"
+description: >
+  Keeps battery between 30% and 80% via a smart plug, cuts power immediately above 42 °C,
+  and raises a critical alert if the iPad triggers its >=48 °C overheat failsafe.
+mode: restart
+
+trigger:
+  - id: low_battery
+    platform: numeric_state
+    entity_id: sensor.ipad_mini_4_battery
+    below: 30
+    for:
+      minutes: 1
+
+  - id: high_battery
+    platform: numeric_state
+    entity_id: sensor.ipad_mini_4_battery
+    above: 80
+    for:
+      minutes: 1
+
+  - id: overheat_warning
+    platform: numeric_state
+    entity_id: sensor.ipad_mini_4_battery_temperature
+    above: 42
+
+  - id: overheat_event
+    platform: event
+    event_type: ipad_mini_4_overheat
+
+  - id: overheat_sensor
+    platform: state
+    entity_id: binary_sensor.ipad_mini_4_overheat
+    to: "on"
+
+condition: []
+
+action:
+  - choose:
+      - alias: "Critical overheat (>=48 °C from iPad)"
+        conditions:
+          - condition: trigger
+            id:
+              - overheat_event
+              - overheat_sensor
+        sequence:
+          - service: homeassistant.turn_off
+            target:
+              entity_id: switch.ipad_charger_plug
+          - service: persistent_notification.create
+            data:
+              title: "CRITICAL: iPad mini 4 overheated!"
+              message: >-
+                Battery temperature reached {{ states('sensor.ipad_mini_4_battery_temperature') }} °C.
+                Charger turned off; the iPad will force-shutdown if it remains >=48 °C.
+              notification_id: ipad_mini_4_overheat
+
+      - alias: "Overheat warning (>42 °C)"
+        conditions:
+          - condition: trigger
+            id: overheat_warning
+        sequence:
+          - service: homeassistant.turn_off
+            target:
+              entity_id: switch.ipad_charger_plug
+          - service: persistent_notification.create
+            data:
+              title: "Warning: iPad mini 4 running hot"
+              message: >-
+                Battery temperature is {{ states('sensor.ipad_mini_4_battery_temperature') }} °C (>42 °C).
+                Charger turned off to let it cool down.
+              notification_id: ipad_mini_4_overheat
+
+      - alias: "Battery above 80% – stop charging"
+        conditions:
+          - condition: trigger
+            id: high_battery
+        sequence:
+          - service: homeassistant.turn_off
+            target:
+              entity_id: switch.ipad_charger_plug
+
+      - alias: "Battery below 30% – start charging (only if <40 °C)"
+        conditions:
+          - condition: trigger
+            id: low_battery
+          - condition: numeric_state
+            entity_id: sensor.ipad_mini_4_battery_temperature
+            below: 40
+        sequence:
+          - service: homeassistant.turn_on
+            target:
+              entity_id: switch.ipad_charger_plug

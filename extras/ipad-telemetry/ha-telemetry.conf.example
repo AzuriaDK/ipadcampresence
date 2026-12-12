@@ -1,0 +1,5 @@
+# Copy this file to /var/jb/etc/ha-telemetry.conf on the iPad (chmod 600, owned by root:wheel)
+HA_URL="http://192.168.1.10:8123"
+HA_TOKEN="YOUR_LONG_LIVED_ACCESS_TOKEN"
+ENTITY_PREFIX="ipad_mini_4"
+FRIENDLY_PREFIX="iPad mini 4"

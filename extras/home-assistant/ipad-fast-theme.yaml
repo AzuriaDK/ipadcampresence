@@ -1,0 +1,14 @@
+# Lightweight Home Assistant theme for older iPads (A8 / iOS 15 WebKit).
+# Disables heavy CSS backdrop-filter blurs and box-shadows that make Mushroom cards
+# and popups sluggish on legacy GPUs.
+#
+# Include in configuration.yaml under `frontend: themes: !include_dir_merge_named themes/`
+# and select `ipad_fast` in the iPad user's Home Assistant profile.
+
+ipad_fast:
+  ha-card-box-shadow: none
+  ha-card-border-width: 1px
+  dialog-backdrop-filter: none
+  popup-backdrop-filter: none
+  bubble-backdrop-filter: none
+  mdc-dialog-scrim-color: "rgba(0, 0, 0, 0.72)"
