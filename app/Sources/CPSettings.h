@@ -33,6 +33,13 @@ extern NSString *const CPSettingsDidChangeNotification;
 // Watchdog (only has an effect when the watchdog .deb is installed)
 @property (nonatomic) BOOL watchdogEnabled;
 
+// Home Assistant presence reporting
+@property (nonatomic) BOOL haEnabled;
+@property (nonatomic, copy) NSString *haURL;
+@property (nonatomic, copy) NSString *haToken;
+@property (nonatomic, copy) NSString *haEntityPrefix;
+@property (nonatomic) NSInteger haMotionTimeout;     // seconds before motion clears to off
+
 // Security
 @property (nonatomic, readonly) BOOL passwordEnabled;
 - (void)setPassword:(nullable NSString *)password; // nil disables protection

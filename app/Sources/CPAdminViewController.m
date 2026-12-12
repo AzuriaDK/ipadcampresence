@@ -143,6 +143,11 @@ static NSString *const R_Timeout = @"timeout";
 static NSString *const R_Brightness = @"brightness";
 static NSString *const R_OffMethod = @"offMethod";
 static NSString *const R_TestOff = @"testOff";
+static NSString *const R_HAEnabled = @"ha.enabled";
+static NSString *const R_HAURL = @"ha.url";
+static NSString *const R_HAToken = @"ha.token";
+static NSString *const R_HAPrefix = @"ha.prefix";
+static NSString *const R_HAMotionTimeout = @"ha.motionTimeout";
 static NSString *const R_Watchdog = @"watchdog";
 static NSString *const R_Password = @"password";
 static NSString *const R_ChangePassword = @"changePassword";
@@ -190,11 +195,15 @@ static NSString *const R_Version = @"version";
     NSMutableArray *motion = [NSMutableArray arrayWithObject:R_Motion];
     if (s.motionEnabled) [motion addObjectsFromArray:@[R_Sensitivity, R_Preview, R_Indicator]];
 
+    NSMutableArray *ha = [NSMutableArray arrayWithObject:R_HAEnabled];
+    if (s.haEnabled) [ha addObjectsFromArray:@[R_HAURL, R_HAToken, R_HAPrefix, R_HAMotionTimeout]];
+
     _sections = @[
         dash,
         @[R_Rotate, R_FirstOnWake, R_Reload, R_Certs, R_ReloadNow, R_ClearData],
         motion,
         @[R_Timeout, R_Brightness, R_OffMethod, R_TestOff],
+        ha,
         @[R_Watchdog],
         security,
         @[R_Language],
@@ -202,13 +211,13 @@ static NSString *const R_Version = @"version";
     ];
     _sectionTitles = @[
         CPL(@"section.dashboards"), CPL(@"section.display"), CPL(@"section.motion"), CPL(@"section.screen"),
-        CPL(@"section.watchdog"), CPL(@"section.security"), CPL(@"section.language"), CPL(@"section.about"),
+        CPL(@"section.ha"), CPL(@"section.watchdog"), CPL(@"section.security"), CPL(@"section.language"), CPL(@"section.about"),
     ];
     NSString *screenFooter = [CPScreenController shared].backlightAPIAvailable
         ? CPL(@"footer.screen") : [NSString stringWithFormat:@"%@\n\n%@", CPL(@"footer.screen"), CPL(@"footer.noBacklightAPI")];
     _sectionFooters = @[
         CPL(@"footer.dashboards"), CPL(@"footer.display"), CPL(@"footer.motion"), screenFooter,
-        CPL(@"footer.watchdog"), CPL(@"footer.security"), @"", CPL(@"footer.about"),
+        CPL(@"footer.ha"), CPL(@"footer.watchdog"), CPL(@"footer.security"), @"", CPL(@"footer.about"),
     ];
     [self.tableView reloadData];
 }
@@ -379,6 +388,11 @@ static NSString *const R_Version = @"version";
                         selected:s.screenOffMethod action:@selector(offMethodChanged:) title:CPL(@"screen.method")];
     }
     if ([r isEqualToString:R_TestOff]) return [self buttonCell:CPL(@"screen.test") destructive:NO];
+    if ([r isEqualToString:R_HAEnabled]) return [self switchCell:CPL(@"ha.enabled") on:s.haEnabled action:@selector(toggleHA:)];
+    if ([r isEqualToString:R_HAURL]) return [self valueCell:CPL(@"ha.url") value:s.haURL.length ? s.haURL : CPL(@"ha.notSet")];
+    if ([r isEqualToString:R_HAToken]) return [self valueCell:CPL(@"ha.token") value:s.haToken.length ? @"••••••••" : CPL(@"ha.notSet")];
+    if ([r isEqualToString:R_HAPrefix]) return [self valueCell:CPL(@"ha.prefix") value:s.haEntityPrefix];
+    if ([r isEqualToString:R_HAMotionTimeout]) return [self valueCell:CPL(@"ha.motionTimeout") value:[self durationString:s.haMotionTimeout offKey:@"common.off"]];
     if ([r isEqualToString:R_Watchdog]) return [self switchCell:CPL(@"watchdog.enabled") on:s.watchdogEnabled action:@selector(toggleWatchdog:)];
     if ([r isEqualToString:R_Password]) return [self switchCell:CPL(@"security.password") on:s.passwordEnabled action:@selector(togglePassword:)];
     if ([r isEqualToString:R_ChangePassword]) return [self buttonCell:CPL(@"security.change") destructive:NO];
@@ -441,6 +455,24 @@ static NSString *const R_Version = @"version";
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             [[CPScreenController shared] testSleepFor:5];
         });
+    } else if ([r isEqualToString:R_HAURL]) {
+        [self editTextFieldWithTitle:CPL(@"ha.url") placeholder:@"http://192.168.1.10:8123" current:s.haURL secure:NO keyboard:UIKeyboardTypeURL handler:^(NSString *v) {
+            NSString *url = [v stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (url.length > 0 && ![url containsString:@"://"]) url = [@"http://" stringByAppendingString:url];
+            s.haURL = url;
+        }];
+    } else if ([r isEqualToString:R_HAToken]) {
+        [self editTextFieldWithTitle:CPL(@"ha.token") placeholder:@"Long-Lived Access Token" current:s.haToken secure:YES keyboard:UIKeyboardTypeASCIICapable handler:^(NSString *v) {
+            s.haToken = [v stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        }];
+    } else if ([r isEqualToString:R_HAPrefix]) {
+        [self editTextFieldWithTitle:CPL(@"ha.prefix") placeholder:@"campresence" current:s.haEntityPrefix secure:NO keyboard:UIKeyboardTypeASCIICapable handler:^(NSString *v) {
+            NSString *p = [v stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            s.haEntityPrefix = p.length ? p : @"campresence";
+        }];
+    } else if ([r isEqualToString:R_HAMotionTimeout]) {
+        [self chooseDuration:@[@5, @10, @15, @30, @60, @120, @300] offKey:@"common.off" title:CPL(@"ha.motionTimeout") cell:cell
+                     handler:^(NSInteger v) { s.haMotionTimeout = v; }];
     } else if ([r isEqualToString:R_ChangePassword]) {
         [self askNewPassword];
     }
@@ -546,6 +578,34 @@ static NSString *const R_Version = @"version";
     [CPSettings shared].motionEnabled = sw.on;
     [self save];
     [self rebuild];
+}
+
+- (void)toggleHA:(UISwitch *)sw {
+    [CPSettings shared].haEnabled = sw.on;
+    [self save];
+    [self rebuild];
+}
+
+- (void)editTextFieldWithTitle:(NSString *)title placeholder:(NSString *)placeholder current:(NSString *)current
+                        secure:(BOOL)secure keyboard:(UIKeyboardType)kb handler:(void (^)(NSString *))handler {
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:nil preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *tf) {
+        tf.placeholder = placeholder;
+        tf.text = current;
+        tf.secureTextEntry = secure;
+        tf.keyboardType = kb;
+        tf.autocapitalizationType = UITextAutocapitalizationTypeNone;
+        tf.autocorrectionType = UITextAutocorrectionTypeNo;
+        tf.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    __weak UIAlertController *wa = alert;
+    [alert addAction:[UIAlertAction actionWithTitle:CPL(@"common.cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:CPL(@"common.save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        handler(wa.textFields.firstObject.text ?: @"");
+        [self save];
+        [self rebuild];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)offMethodChanged:(UISegmentedControl *)seg {

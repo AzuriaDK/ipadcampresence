@@ -66,3 +66,11 @@
 "security.mismatch" = "The passwords do not match.";
 "language.auto" = "Automatic";
 "about.version" = "Version";
+"section.ha" = "Home Assistant";
+"footer.ha" = "Reports camera motion (binary_sensor.<prefix>_motion) and screen state (binary_sensor.<prefix>_screen) directly to Home Assistant's REST API.";
+"ha.enabled" = "Report motion to Home Assistant";
+"ha.url" = "Home Assistant URL";
+"ha.token" = "Access token";
+"ha.prefix" = "Entity prefix";
+"ha.motionTimeout" = "Clear motion after";
+"ha.notSet" = "Not set";

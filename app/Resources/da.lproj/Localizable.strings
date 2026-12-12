@@ -66,3 +66,11 @@
 "security.mismatch" = "Adgangskoderne er ikke ens.";
 "language.auto" = "Automatisk";
 "about.version" = "Version";
+"section.ha" = "Home Assistant";
+"footer.ha" = "Sender kamerabevægelse (binary_sensor.<prefix>_motion) og skærmstatus (binary_sensor.<prefix>_screen) direkte til Home Assistants REST API.";
+"ha.enabled" = "Send bevægelse til Home Assistant";
+"ha.url" = "Home Assistant-URL";
+"ha.token" = "Adgangstoken";
+"ha.prefix" = "Entitets-præfiks";
+"ha.motionTimeout" = "Nulstil bevægelse efter";
+"ha.notSet" = "Ikke angivet";

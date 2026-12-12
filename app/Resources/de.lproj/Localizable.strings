@@ -66,3 +66,11 @@
 "security.mismatch" = "Die Passwörter stimmen nicht überein.";
 "language.auto" = "Automatisch";
 "about.version" = "Version";
+"section.ha" = "Home Assistant";
+"footer.ha" = "Sendet Kamerabewegung (binary_sensor.<prefix>_motion) und Bildschirmstatus (binary_sensor.<prefix>_screen) direkt an die Home-Assistant-REST-API.";
+"ha.enabled" = "Bewegung an Home Assistant senden";
+"ha.url" = "Home-Assistant-URL";
+"ha.token" = "Zugriffstoken";
+"ha.prefix" = "Entitätspräfix";
+"ha.motionTimeout" = "Bewegung zurücksetzen nach";
+"ha.notSet" = "Nicht festgelegt";

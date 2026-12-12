@@ -16,6 +16,11 @@ static NSString *const kOffMethod = @"screenOffMethod";
 static NSString *const kIndicator = @"showMotionIndicator";
 static NSString *const kFirstOnWake = @"returnToFirstDashboardOnWake";
 static NSString *const kWatchdog = @"watchdogEnabled";
+static NSString *const kHAEnabled = @"haEnabled";
+static NSString *const kHAURL = @"haURL";
+static NSString *const kHAToken = @"haToken";
+static NSString *const kHAPrefix = @"haEntityPrefix";
+static NSString *const kHAMotionTimeout = @"haMotionTimeout";
 static NSString *const kPwHash = @"passwordHash";
 static NSString *const kPwSalt = @"passwordSalt";
 static NSString *const kLanguage = @"language";
@@ -47,6 +52,11 @@ static NSString *const kLanguage = @"language";
             kIndicator: @NO,
             kFirstOnWake: @NO,
             kWatchdog: @YES,
+            kHAEnabled: @NO,
+            kHAURL: @"",
+            kHAToken: @"",
+            kHAPrefix: @"campresence",
+            kHAMotionTimeout: @15,
             kLanguage: @"auto",
         }];
     }
@@ -95,6 +105,21 @@ static NSString *const kLanguage = @"language";
 
 - (BOOL)watchdogEnabled { return [_d boolForKey:kWatchdog]; }
 - (void)setWatchdogEnabled:(BOOL)v { [_d setBool:v forKey:kWatchdog]; }
+
+- (BOOL)haEnabled { return [_d boolForKey:kHAEnabled]; }
+- (void)setHaEnabled:(BOOL)v { [_d setBool:v forKey:kHAEnabled]; }
+
+- (NSString *)haURL { return [_d stringForKey:kHAURL] ?: @""; }
+- (void)setHaURL:(NSString *)v { [_d setObject:v ?: @"" forKey:kHAURL]; }
+
+- (NSString *)haToken { return [_d stringForKey:kHAToken] ?: @""; }
+- (void)setHaToken:(NSString *)v { [_d setObject:v ?: @"" forKey:kHAToken]; }
+
+- (NSString *)haEntityPrefix { return [_d stringForKey:kHAPrefix] ?: @"campresence"; }
+- (void)setHaEntityPrefix:(NSString *)v { [_d setObject:v ?: @"campresence" forKey:kHAPrefix]; }
+
+- (NSInteger)haMotionTimeout { return MAX(3, [_d integerForKey:kHAMotionTimeout]); }
+- (void)setHaMotionTimeout:(NSInteger)v { [_d setInteger:MAX(3, v) forKey:kHAMotionTimeout]; }
 
 - (NSString *)language { return [_d stringForKey:kLanguage] ?: @"auto"; }
 - (void)setLanguage:(NSString *)v { [_d setObject:v forKey:kLanguage]; }

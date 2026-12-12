@@ -1,4 +1,5 @@
 #import "CPAppDelegate.h"
+#import "CPHomeAssistantReporter.h"
 #import "CPKioskViewController.h"
 #import "CPScreenController.h"
 #import "CPSettings.h"
@@ -49,6 +50,7 @@ NSString *const CPMotionDetectedNotification = @"CPMotionDetectedNotification";
                                                  name:CPScreenDidSleepNotification object:nil];
 
     [[CPScreenController shared] start];
+    [[CPHomeAssistantReporter shared] start];
     [self applyMotionSettings];
     return YES;
 }
@@ -97,6 +99,7 @@ NSString *const CPMotionDetectedNotification = @"CPMotionDetectedNotification";
     [screen noteActivity];
     if (screen.isAsleep) [screen wake];
     [[NSNotificationCenter defaultCenter] postNotificationName:CPMotionDetectedNotification object:self];
+    [[CPHomeAssistantReporter shared] reportMotionDetected];
 }
 
 - (void)motionDetector:(CPMotionDetector *)detector level:(float)level threshold:(float)threshold {
